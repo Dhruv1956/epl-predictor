@@ -4,6 +4,7 @@ import json
 import math
 import re
 from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -199,3 +200,43 @@ def test_backtest_rounds_never_count_towards_live_totals(league, monkeypatch, ca
     S.main(["--log", str(log), "--explanations", str(expl), "--matches", str(tmp / "matches.csv"),
             "--backtest-dir", str(tmp), "--out-dir", str(tmp / "site")])
     assert f"2 week(s), {len(fixtures)} match(es), {len(fixtures)} scored" in capsys.readouterr().out
+
+
+def test_late_predictions_never_count_towards_live_totals(league, monkeypatch, capsys):
+    """Predictions made after kickoff are shown on their week but never scored or totalled, before or after results."""
+    tmp, full, upcoming, cut = league
+    fixtures = L.read_fixtures(tmp / "fixtures.csv")
+    frozen, missed = fixtures.iloc[: len(fixtures) // 2], fixtures.iloc[len(fixtures) // 2:]
+    (tmp / "late").mkdir()
+    paths = [(frozen, tmp / "log.csv", tmp / "expl.jsonl"),
+             (missed, tmp / "late" / "predictions_late.csv", tmp / "late" / "explanations_late.jsonl")]
+    for fx, log, expl in paths:
+        L.append_frozen(L.predict_fixtures(tmp / "matches.csv", fx, datetime(2020, 1, 1)), log)
+        E.append_explanations(E.explain_fixtures(tmp / "matches.csv", fx), expl)
+    monkeypatch.setattr(SD, "matchweek_number", lambda played, home, away, date: 14)
+    log, expl = tmp / "log.csv", tmp / "expl.jsonl"
+
+    for results_in in (False, True):
+        if results_in:
+            full.to_csv(tmp / "matches.csv", index=False)
+        plain = SD.build_data(log, expl, tmp / "matches.csv")
+        both = SD.build_data(log, expl, tmp / "matches.csv", late_dir=tmp / "late")
+        (week,) = both["weeks"]
+        assert len(week["late"]) == len(missed) and all(m["late"] and m["replayed"] for m in week["late"])
+        assert all(bool(m["result"]) == results_in for m in week["late"])
+        assert both["scoreboard"] == plain["scoreboard"]
+        assert both["scoreboard"]["n"] == (len(frozen) if results_in else 0)
+        assert [{k: v for k, v in week.items() if k != "late"}] == plain["weeks"]
+
+    card, joined = L.score_log(log, tmp / "matches.csv")
+    assert (card["matches"] == len(frozen)).all()
+    S.main(["--log", str(log), "--explanations", str(expl), "--matches", str(tmp / "matches.csv"),
+            "--backtest-dir", str(tmp / "none"), "--late-dir", str(tmp / "late"), "--out-dir", str(tmp / "site")])
+    assert f"1 week(s), {len(frozen)} match(es), {len(frozen)} scored" in capsys.readouterr().out
+
+
+def test_late_matches_are_not_in_the_frozen_log():
+    root = Path(__file__).resolve().parents[1]
+    key = ["match_date", "home", "away"]
+    live, late = (pd.read_csv(root / p)[key] for p in ("live/predictions_log.csv", "live_late/predictions_late.csv"))
+    assert live.merge(late, on=key).empty

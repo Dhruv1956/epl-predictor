@@ -304,7 +304,7 @@ function chips(rows){return rows.slice(-6).map(function(r){return '<span class="
 function card(m,idx){
   var v=m.versions[H],ex=m.explanation,p=share(v.p,100,0),art=document.createElement("article");art.className="card mcard";art.id="m"+idx;
   var g=m.grid,best=g.best,fk=["H","D","A"][v.p.indexOf(Math.max.apply(null,v.p))],rname={H:m.home+" win",D:"a draw",A:m.away+" win"};
-  var status=m.result?'<span class="chip2 ft">Full time '+m.result.hg+'–'+m.result.ag+'</span>':'<span class="chip2">Locked · pending</span>';
+  var status=m.result?'<span class="chip2 ft">Full time '+m.result.hg+'–'+m.result.ag+'</span>':m.late?'':'<span class="chip2">Locked · pending</span>';
   var h='<div class="mtop"><span class="eyebrow">'+fdate(m.date)+(ftime(m)&&!m.result?' · '+ftime(m):'')+'</span>'+status+'</div>'+
    '<div class="teams"><div class="team home"><div class="nm">'+esc(m.home)+'</div>'+(ex?'<div class="formrow">'+chips(ex.form.home)+'</div>':'')+'</div><div class="vs">v</div>'+
    '<div class="team away"><div class="nm">'+esc(m.away)+'</div>'+(ex?'<div class="formrow">'+chips(ex.form.away)+'</div>':'')+'</div></div>'+
@@ -598,6 +598,9 @@ function render(){
   $("wkTitle").textContent="Matchweek "+w.matchweek+(MODE==="bt"?" · backtest":"");$("wkSum").textContent=weekSummary(w);$("wkNote").hidden=!(MODE==="live"&&w.replayed);cmp(w);
   var box=$("matches");box.innerHTML="";
   w.matches.forEach(function(m,i){box.appendChild(card(m,w.matchweek+"-"+i));});
+  if(MODE==="live"&&w.late){var note=document.createElement("p");note.className="note";note.id="lateNote";
+    note.textContent="We missed freezing these "+w.late.length+", so these predictions were made after the games, using only earlier matches. They are not counted in the live scorecard.";
+    box.appendChild(note);w.late.forEach(function(m,i){box.appendChild(card(m,w.matchweek+"-late-"+i));});}
 }
 window.addEventListener("hashchange",function(){if(/^bt\d+$/.test(location.hash.replace("#","")) && D.backtest)MODE="bt";pick();render();});
 render();

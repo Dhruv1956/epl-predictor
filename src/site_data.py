@@ -133,9 +133,18 @@ def with_replayed(live_weeks, bt_weeks):
     return sorted(live_weeks + gaps, key=lambda w: w["matchweek"])
 
 
-def build_data(log_path, explanations_path, matches_path, now=None, backtest_dir=None):
+def attach_late(week_list, late_weeks):
+    """Hang predictions made after kickoff (never frozen) on their matchweek, under the separate key "late".
+
+    A week's "matches", "n" and "n_played" are left alone, so nothing that totals or scores a week sees them."""
+    late = {w["matchweek"]: [{**m, "replayed": True, "late": True} for m in w["matches"]] for w in late_weeks}
+    return [{**w, "late": late[w["matchweek"]]} if w["matchweek"] in late else w for w in week_list]
+
+
+def build_data(log_path, explanations_path, matches_path, now=None, backtest_dir=None, late_dir=None):
     """Build the page data. With `backtest_dir` (the output of src.backtest_weeks), also include a "backtest"
-    section built by exactly the same code from the backtest log, so both are scored identically."""
+    section built by exactly the same code from the backtest log, so both are scored identically. With `late_dir`
+    (predictions made after kickoff), those matches are shown on their week but stay out of the scoreboard."""
     log = pd.read_csv(log_path)
     if log.empty:
         raise ValueError("The prediction log is empty: freeze some predictions first.")
@@ -230,6 +239,10 @@ def build_data(log_path, explanations_path, matches_path, now=None, backtest_dir
         backtest = _backtest_section(backtest_dir, matches_path, now, live_log=log_path)
     if backtest:
         week_list = with_replayed(week_list, backtest["weeks"])  # after the scoreboard: display only
+    if late_dir is not None:
+        d = Path(late_dir)
+        late = build_data(d / "predictions_late.csv", d / "explanations_late.jsonl", matches_path, now=now)
+        week_list = attach_late(week_list, late["weeks"])  # also display only
     return clean({
         "backtest": backtest,
         "decay": decay,

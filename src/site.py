@@ -38,10 +38,12 @@ def main(argv=None):
     ap.add_argument("--explanations", default="live/explanations.jsonl")
     ap.add_argument("--matches", default="data/processed/matches.csv")
     ap.add_argument("--backtest-dir", default="backtest", help="output of src.backtest_weeks; skipped if missing")
+    ap.add_argument("--late-dir", default="live_late", help="predictions made after kickoff; skipped if missing")
     ap.add_argument("--out-dir", default="docs")
     args = ap.parse_args(argv)
     bt = Path(args.backtest_dir) if (Path(args.backtest_dir) / "predictions_log.csv").exists() else None
-    data = build_data(args.log, args.explanations, args.matches, backtest_dir=bt)
+    late = Path(args.late_dir) if (Path(args.late_dir) / "predictions_late.csv").exists() else None
+    data = build_data(args.log, args.explanations, args.matches, backtest_dir=bt, late_dir=late)
     data["findings"] = build_findings("reports")
     frag = render(data)
     out = Path(args.out_dir)
