@@ -29,3 +29,10 @@ def test_page_javascript_parses(page, tmp_path):
         js.write_text(body, encoding="utf-8")
         r = subprocess.run([NODE, "--check", str(js)], capture_output=True, text=True)
         assert r.returncode == 0, f"{page}, script {i} does not parse:\n{r.stderr}"
+
+
+def test_template_keeps_hidden_elements_hidden():
+    """A class that sets `display` beats the browser's own rule for `hidden`, so the page needs a global one."""
+    css = "".join(re.findall(r"<style>(.*?)</style>", (ROOT / "src/site_template.html").read_text(encoding="utf-8"), re.S))
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    assert re.search(r"(?:^|\})\s*\[hidden\]\s*\{\s*display\s*:\s*none\s*!important\s*;?\s*\}", css)

@@ -3,6 +3,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: one centred column. Masthead, season scoreboard, week tabs, then one card per match with a "why" drawer. */
+/* A hidden element stays hidden, whatever display value its class sets (bug log 22 and 25). */
+[hidden]{display:none!important}
 :root{
   --bg:#EEF1F4; --surface:#FCFCFB; --ink:#0F1A26; --muted:#556272; --line:#D3D9E0; --soft:#E5EAEF;
   --accent:#0F7A53; --accent-ink:#0B5D3F;
