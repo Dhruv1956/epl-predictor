@@ -222,7 +222,6 @@ footer{font-size:.8rem;color:var(--muted);padding:4px 4px 0;display:grid;gap:6px
 
   <nav class="tabs" id="tabs" aria-label="Matchweeks"></nav>
   <div class="weekhead"><h2 id="wkTitle"></h2><span class="sum" id="wkSum"></span></div>
-  <p class="note" id="wkNote" hidden>We missed this round, so these predictions were made after the games, using only earlier matches. They are not counted in the live scorecard.</p>
   <section class="card cmpcard" id="cmp" aria-label="Round comparison" hidden></section>
   <div id="matches" style="display:grid;gap:16px"></div>
 
@@ -233,6 +232,7 @@ footer{font-size:.8rem;color:var(--muted);padding:4px 4px 0;display:grid;gap:6px
   <footer>
     <span>Models fitted on Premier League results and shots on target since 2015/16. Match data and odds from football-data.co.uk.</span>
     <span>A study project by Dhruv Upadhyaya, MIT Manipal. Probabilities are estimates, not certainties, and this is not betting advice.</span>
+    <span id="predNote" hidden>Matchweek 13 and six Matchweek 14 matches were not frozen before kickoff. Their predictions were made afterwards from earlier matches only and are not counted in the live scorecard.</span>
   </footer>
 </div>
 
@@ -594,15 +594,13 @@ function renderMethod(){$("pg-method").innerHTML=
 
 /* ---------- render ---------- */
 function render(){
-  route();pagesNav();$("pg-pred").hidden=PAGE!=="pred";$("pg-find").hidden=PAGE!=="find";$("pg-method").hidden=PAGE!=="method";
+  route();pagesNav();$("pg-pred").hidden=PAGE!=="pred";$("pg-find").hidden=PAGE!=="find";$("pg-method").hidden=PAGE!=="method";$("predNote").hidden=PAGE!=="pred";
   if(PAGE==="find"){renderFind();return;}if(PAGE==="method"){renderMethod();return;}
   modes();banner();board();tabs();var w=SRC().weeks[cur];
-  $("wkTitle").textContent="Matchweek "+w.matchweek+(MODE==="bt"?" · backtest":"");$("wkSum").textContent=weekSummary(w);$("wkNote").hidden=!(MODE==="live"&&w.replayed);cmp(w);
+  $("wkTitle").textContent="Matchweek "+w.matchweek+(MODE==="bt"?" · backtest":"");$("wkSum").textContent=weekSummary(w);cmp(w);
   var box=$("matches");box.innerHTML="";
   w.matches.forEach(function(m,i){box.appendChild(card(m,w.matchweek+"-"+i));});
-  if(MODE==="live"&&w.late){var note=document.createElement("p");note.className="note";note.id="lateNote";
-    note.textContent="We missed freezing these "+w.late.length+", so these predictions were made after the games, using only earlier matches. They are not counted in the live scorecard.";
-    box.appendChild(note);w.late.forEach(function(m,i){box.appendChild(card(m,w.matchweek+"-late-"+i));});}
+  if(MODE==="live"&&w.late)w.late.forEach(function(m,i){box.appendChild(card(m,w.matchweek+"-late-"+i));});
 }
 window.addEventListener("hashchange",function(){if(/^bt\d+$/.test(location.hash.replace("#","")) && D.backtest)MODE="bt";pick();render();});
 render();
