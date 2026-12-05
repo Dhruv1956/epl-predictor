@@ -210,7 +210,7 @@ footer{font-size:.8rem;color:var(--muted);padding:4px 4px 0;display:grid;gap:6px
   <header class="mast">
     <span class="eyebrow">Premier League &middot; <span id="season"></span></span>
     <h1>EPL Match Predictor</h1>
-    <p>Win, draw and loss probabilities for every Premier League match, from a Poisson goals model written from scratch. Each forecast is locked before kickoff, and after the final whistle it is scored against the result and the bookmakers.</p>
+    <p>Win, draw and loss probabilities for every Premier League match, from a Poisson goals model written from scratch. Live forecasts are locked before kickoff, and after the final whistle they are scored against the result and the bookmakers.</p>
     <span class="stamp" id="stamp"></span>
   </header>
 
@@ -476,7 +476,7 @@ function cmp(w){var box=$("cmp"),done=w.matches.filter(function(m){return m.resu
 var PAGE="pred",F=D.findings||null;
 function route(){var h=location.hash.replace("#","");PAGE=(h==="findings"&&F)?"find":(h==="method"&&F)?"method":"pred";}
 function pagesNav(){var n=$("pages");if(!F){n.hidden=true;return;}n.hidden=false;n.innerHTML="";
-  [["pred","Predictions","every match, locked first","mw"],["find","Findings","what the models showed","findings"],["method","Method","the maths, step by step","method"]].forEach(function(o){
+  [["pred","Predictions","forecasts, locked first","mw"],["find","Findings","what the models showed","findings"],["method","Method","the maths, step by step","method"]].forEach(function(o){
     var b=document.createElement("button");b.type="button";b.className="tab";b.setAttribute("aria-pressed",PAGE===o[0]);
     b.innerHTML='<span class="a">'+o[1]+'</span><span class="b">'+o[2]+'</span>';
     b.addEventListener("click",function(){if(o[0]==="pred"){var W=SRC().weeks;try{history.replaceState(null,"","#"+(MODE==="bt"?"bt":"mw")+W[cur].matchweek);}catch(e){}}else{try{history.replaceState(null,"","#"+o[3]);}catch(e){}}render();window.scrollTo(0,0);});
