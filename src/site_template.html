@@ -283,7 +283,7 @@ pick();
 function fr(w){var a=fdate(w.first).split(" "),b=fdate(w.last).split(" ");return w.first===w.last?a[1]+" "+a[2]:a[1]+"–"+b[1]+" "+b[2];}
 function tabs(){var t=$("tabs");t.innerHTML="";
   SRC().weeks.forEach(function(w,i){var b=document.createElement("button");b.type="button";b.className="tab";b.setAttribute("aria-pressed",i===cur);
-    var st=w.replayed?"replayed":w.n_played===0?"to play":w.n_played<w.n?w.n_played+" of "+w.n+" played":"all played";
+    var st=w.replayed?"made afterwards":w.n_played===0?"to play":w.n_played<w.n?w.n_played+" of "+w.n+" played":"all played";
     b.innerHTML='<span class="a">Matchweek '+w.matchweek+'</span><span class="b">'+fr(w)+' · '+st+'</span>';
     b.addEventListener("click",function(){cur=i;try{history.replaceState(null,"","#"+(MODE==="bt"?"bt":"mw")+w.matchweek);}catch(e){}render();});t.appendChild(b);});}
 
@@ -303,7 +303,7 @@ function chips(rows){return rows.slice(-6).map(function(r){return '<span class="
 function card(m,idx){
   var v=m.versions[H],ex=m.explanation,p=share(v.p,100,0),art=document.createElement("article");art.className="card mcard";art.id="m"+idx;
   var g=m.grid,best=g.best,fk=["H","D","A"][v.p.indexOf(Math.max.apply(null,v.p))],rname={H:m.home+" win",D:"a draw",A:m.away+" win"};
-  var status=(m.replayed?'<span class="chip2">Replayed after the match, not frozen</span> ':'')+(m.result?'<span class="chip2 ft">Full time '+m.result.hg+'–'+m.result.ag+'</span>':'<span class="chip2">Locked · pending</span>');
+  var status=(m.replayed?'<span class="chip2 ft">Made after the match, using only earlier results</span> ':'')+(m.result?'<span class="chip2 ft">Full time '+m.result.hg+'–'+m.result.ag+'</span>':'<span class="chip2">Locked · pending</span>');
   var h='<div class="mtop"><span class="eyebrow">'+fdate(m.date)+(ftime(m)&&!m.result?' · '+ftime(m):'')+'</span>'+status+'</div>'+
    '<div class="teams"><div class="team home"><div class="nm">'+esc(m.home)+'</div>'+(ex?'<div class="formrow">'+chips(ex.form.home)+'</div>':'')+'</div><div class="vs">v</div>'+
    '<div class="team away"><div class="nm">'+esc(m.away)+'</div>'+(ex?'<div class="formrow">'+chips(ex.form.away)+'</div>':'')+'</div></div>'+
@@ -432,7 +432,7 @@ function modes(){var n=$("modes");if(!D.backtest){n.hidden=true;return;}n.hidden
     b.innerHTML='<span class="a">'+o[1]+'</span><span class="b">'+o[2]+'</span>';
     b.addEventListener("click",function(){MODE=o[0];pick();try{history.replaceState(null,"","#"+(MODE==="bt"?"bt":"mw")+SRC().weeks[cur].matchweek);}catch(e){}render();});n.appendChild(b);});}
 function banner(){var b=$("btbanner"),w=SRC().weeks[cur];
-  if(MODE==="live"&&w.replayed){b.hidden=false;b.innerHTML='<b>Replayed after the match, not frozen.</b> Matchweek '+w.matchweek+' was missed, so these were computed afterwards from earlier matches only and are not counted in any live total.';return;}
+  if(MODE==="live"&&w.replayed){b.hidden=false;b.innerHTML='We missed this round, so these predictions were made after the games, using only matches played before them. They are not counted in the live scorecard.';return;}
   if(MODE!=="bt"||!D.backtest){b.hidden=true;return;}b.hidden=false;
   var sk=D.backtest.skipped||[],s="",o=D.backtest.overlap;
   if(sk.length)s=" Round"+(sk.length>1?"s ":" ")+sk.map(function(x){return x.round;}).join(", ")+" "+(sk.length>1?"are":"is")+" left out because the data has no earlier match for "+sk.reduce(function(a,x){return a.concat(x.teams);},[]).join(", ")+", so the model cannot rate them yet.";
