@@ -61,6 +61,7 @@ tr.hl td:first-child{font-weight:600}
 .tab{flex:none;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer;display:grid;gap:2px}
 .tab .a{font:700 .95rem/1.1 var(--f-display)}
 .tab .b{font:400 .7rem/1.3 var(--f-mono);color:var(--muted)}
+.tab.rep{border-style:dashed}
 .tab[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 -3px 0 var(--accent)}
 .btbanner{border:1px dashed var(--accent);background:var(--soft);border-radius:12px;padding:12px 16px;font-size:.88rem;color:var(--ink);max-width:76ch}
 .btbanner b{font-weight:600}
@@ -282,8 +283,8 @@ if(D.backtest&&/^bt\d+$/.test(location.hash.replace("#","")))MODE="bt";
 pick();
 function fr(w){var a=fdate(w.first).split(" "),b=fdate(w.last).split(" ");return w.first===w.last?a[1]+" "+a[2]:a[1]+"–"+b[1]+" "+b[2];}
 function tabs(){var t=$("tabs");t.innerHTML="";
-  SRC().weeks.forEach(function(w,i){var b=document.createElement("button");b.type="button";b.className="tab";b.setAttribute("aria-pressed",i===cur);
-    var st=w.n_played===0?"to play":w.n_played<w.n?w.n_played+" of "+w.n+" played":"all played";
+  SRC().weeks.forEach(function(w,i){var b=document.createElement("button");b.type="button";b.className="tab"+(w.replayed?" rep":"");b.setAttribute("aria-pressed",i===cur);
+    var st=w.replayed?"replayed, not frozen":w.n_played===0?"to play":w.n_played<w.n?w.n_played+" of "+w.n+" played":"all played";
     b.innerHTML='<span class="a">Matchweek '+w.matchweek+'</span><span class="b">'+fr(w)+' · '+st+'</span>';
     b.addEventListener("click",function(){cur=i;try{history.replaceState(null,"","#"+(MODE==="bt"?"bt":"mw")+w.matchweek);}catch(e){}render();});t.appendChild(b);});}
 
@@ -303,7 +304,7 @@ function chips(rows){return rows.slice(-6).map(function(r){return '<span class="
 function card(m,idx){
   var v=m.versions[H],ex=m.explanation,p=share(v.p,100,0),art=document.createElement("article");art.className="card mcard";art.id="m"+idx;
   var g=m.grid,best=g.best,fk=["H","D","A"][v.p.indexOf(Math.max.apply(null,v.p))],rname={H:m.home+" win",D:"a draw",A:m.away+" win"};
-  var status=m.result?'<span class="chip2 ft">Full time '+m.result.hg+'–'+m.result.ag+'</span>':'<span class="chip2">Locked · pending</span>';
+  var status=(m.replayed?'<span class="chip2">Replayed after the match, not frozen</span> ':'')+(m.result?'<span class="chip2 ft">Full time '+m.result.hg+'–'+m.result.ag+'</span>':'<span class="chip2">Locked · pending</span>');
   var h='<div class="mtop"><span class="eyebrow">'+fdate(m.date)+(ftime(m)&&!m.result?' · '+ftime(m):'')+'</span>'+status+'</div>'+
    '<div class="teams"><div class="team home"><div class="nm">'+esc(m.home)+'</div>'+(ex?'<div class="formrow">'+chips(ex.form.home)+'</div>':'')+'</div><div class="vs">v</div>'+
    '<div class="team away"><div class="nm">'+esc(m.away)+'</div>'+(ex?'<div class="formrow">'+chips(ex.form.away)+'</div>':'')+'</div></div>'+
@@ -419,7 +420,7 @@ function drawer(box,m){
   html+='<div class="reason"><span class="num">REASON 5</span><h4>Three model versions, one headline</h4><p>We run three versions side by side and score all of them. The headline above is <b>'+esc(D.labels[H])+'</b>. The versions that use goals alone pull every rating closer to average, because goals are noisy; the shots version also uses shots on target, a steadier measure. Which approach predicts better over a season is exactly what the scoreboard at the top will show.</p><div class="cmp3">'+
    D.versions.map(function(k){var d=m.versions[k];if(!d)return"";var s=share(d.p,100,0);return '<div class="barrow"><span style="font-weight:'+(k===H?600:400)+';color:'+(k===H?"var(--ink)":"var(--muted)")+'">'+esc(D.labels[k])+'</span><div class="stack"><span style="flex:'+d.p[0]+';background:var(--oh);color:var(--toh)">'+s[0]+'%</span><span style="flex:'+d.p[1]+';background:var(--od);color:var(--tod)">'+s[1]+'%</span><span style="flex:'+d.p[2]+';background:var(--oa);color:var(--toa)">'+s[2]+'%</span></div></div>';}).join("")+'</div></div>';
   var pm=Math.max.apply(null,v.p),lowMu=Math.min(v.lam,v.mu),lowTeam=v.lam<v.mu?m.home:m.away;
-  html+='<div class="reason"><span class="num">HOW SURE ARE WE?</span><h4>A favourite is not a certainty</h4><p>A chance of '+pc(pm)+' for the likeliest outcome means that in roughly '+Math.round((1-pm)*100)+' of 100 matches like this one, something else happens. Even with only '+lowMu.toFixed(1)+' expected goals, '+esc(lowTeam)+' still score at least once about '+pc(1-Math.exp(-lowMu))+' of the time, and one goal can turn a match. Forecasts like this are judged over hundreds of matches, not one.</p><p>The model has no information on injuries, suspensions, line-ups, tiredness or tactics, and the bookmakers price some of that in. '+(MODE==="bt"?'Backtest: refitted on ':'Frozen '+fdate(m.logged_at.slice(0,10))+', using ')+m.n_train.toLocaleString("en-GB")+' matches up to '+fdate(m.last_train_date)+'.'+(MODE==="bt"?' It was made after this match was played, so it tests the method rather than being a locked forecast.':'')+'</p></div>';
+  html+='<div class="reason"><span class="num">HOW SURE ARE WE?</span><h4>A favourite is not a certainty</h4><p>A chance of '+pc(pm)+' for the likeliest outcome means that in roughly '+Math.round((1-pm)*100)+' of 100 matches like this one, something else happens. Even with only '+lowMu.toFixed(1)+' expected goals, '+esc(lowTeam)+' still score at least once about '+pc(1-Math.exp(-lowMu))+' of the time, and one goal can turn a match. Forecasts like this are judged over hundreds of matches, not one.</p><p>The model has no information on injuries, suspensions, line-ups, tiredness or tactics, and the bookmakers price some of that in. '+(MODE==="bt"||m.replayed?'Backtest: refitted on ':'Frozen '+fdate(m.logged_at.slice(0,10))+', using ')+m.n_train.toLocaleString("en-GB")+' matches up to '+fdate(m.last_train_date)+'.'+(MODE==="bt"||m.replayed?' It was made after this match was played, so it tests the method rather than being a locked forecast.':'')+'</p></div>';
   box.innerHTML=html;
   var svg=box.querySelector("[data-steps]");if(svg)stepsChart(svg,m);
 }
@@ -431,7 +432,9 @@ function modes(){var n=$("modes");if(!D.backtest){n.hidden=true;return;}n.hidden
     var b=document.createElement("button");b.type="button";b.className="tab";b.setAttribute("aria-pressed",MODE===o[0]);
     b.innerHTML='<span class="a">'+o[1]+'</span><span class="b">'+o[2]+'</span>';
     b.addEventListener("click",function(){MODE=o[0];pick();try{history.replaceState(null,"","#"+(MODE==="bt"?"bt":"mw")+SRC().weeks[cur].matchweek);}catch(e){}render();});n.appendChild(b);});}
-function banner(){var b=$("btbanner");if(MODE!=="bt"||!D.backtest){b.hidden=true;return;}b.hidden=false;
+function banner(){var b=$("btbanner"),w=SRC().weeks[cur];
+  if(MODE==="live"&&w.replayed){b.hidden=false;b.innerHTML='<b>Replayed after the match, not frozen.</b> Matchweek '+w.matchweek+' was missed, so these were computed afterwards from earlier matches only and are not counted in any live total.';return;}
+  if(MODE!=="bt"||!D.backtest){b.hidden=true;return;}b.hidden=false;
   var sk=D.backtest.skipped||[],s="",o=D.backtest.overlap;
   if(sk.length)s=" Round"+(sk.length>1?"s ":" ")+sk.map(function(x){return x.round;}).join(", ")+" "+(sk.length>1?"are":"is")+" left out because the data has no earlier match for "+sk.reduce(function(a,x){return a.concat(x.teams);},[]).join(", ")+", so the model cannot rate them yet.";
   b.innerHTML='<b>This is a backtest, not a locked forecast.</b> For each round, all three models were refitted using only matches played before that round’s first kickoff, then asked to predict the round, and the predictions were compared with what happened. The code and settings were fixed before these rounds were examined, but the matches had already been played when the test was run, so it carries less weight than the live predictions.'+s+' Bookmaker odds come from the match table (average odds, margin removed).'+
@@ -593,7 +596,7 @@ function render(){
   route();pagesNav();$("pg-pred").hidden=PAGE!=="pred";$("pg-find").hidden=PAGE!=="find";$("pg-method").hidden=PAGE!=="method";
   if(PAGE==="find"){renderFind();return;}if(PAGE==="method"){renderMethod();return;}
   modes();banner();board();tabs();var w=SRC().weeks[cur];
-  $("wkTitle").textContent="Matchweek "+w.matchweek+(MODE==="bt"?" · backtest":"");$("wkSum").textContent=weekSummary(w);cmp(w);
+  $("wkTitle").textContent="Matchweek "+w.matchweek+(MODE==="bt"?" · backtest":w.replayed?" · replayed":"");$("wkSum").textContent=weekSummary(w);cmp(w);
   var box=$("matches");box.innerHTML="";
   w.matches.forEach(function(m,i){box.appendChild(card(m,w.matchweek+"-"+i));});
 }

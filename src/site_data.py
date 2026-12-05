@@ -120,6 +120,19 @@ def _backtest_section(backtest_dir, matches_path, now, live_log=None):
             "generated_at": info.get("generated_at", "")}
 
 
+def with_replayed(live_weeks, bt_weeks):
+    """The live week list with any missed round in between filled from the backtest, flagged "replayed".
+
+    Only gaps between the first and last frozen matchweek are filled. These weeks are for display: they were
+    computed after the matches were played, so they never enter the live scoreboard."""
+    have = {w["matchweek"] for w in live_weeks}
+    if not have:
+        return live_weeks
+    gaps = [{**w, "replayed": True, "matches": [{**m, "replayed": True} for m in w["matches"]]}
+            for w in bt_weeks if min(have) < w["matchweek"] < max(have) and w["matchweek"] not in have]
+    return sorted(live_weeks + gaps, key=lambda w: w["matchweek"])
+
+
 def build_data(log_path, explanations_path, matches_path, now=None, backtest_dir=None):
     """Build the page data. With `backtest_dir` (the output of src.backtest_weeks), also include a "backtest"
     section built by exactly the same code from the backtest log, so both are scored identically."""
@@ -215,6 +228,8 @@ def build_data(log_path, explanations_path, matches_path, now=None, backtest_dir
     backtest = None
     if backtest_dir is not None:
         backtest = _backtest_section(backtest_dir, matches_path, now, live_log=log_path)
+    if backtest:
+        week_list = with_replayed(week_list, backtest["weeks"])  # after the scoreboard: display only
     return clean({
         "backtest": backtest,
         "decay": decay,

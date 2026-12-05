@@ -49,8 +49,9 @@ def main(argv=None):
     (out / "index.html").write_text(wrap(frag), encoding="utf-8")
     (out / "artifact.html").write_text(frag, encoding="utf-8")
     (out / ".nojekyll").write_text("")
-    n = sum(w["n"] for w in data["weeks"])
-    print(f"Wrote {out}/index.html and {out}/artifact.html: {len(data['weeks'])} week(s), {n} match(es), "
+    live = [w for w in data["weeks"] if not w.get("replayed")]  # replayed rounds are shown, never counted
+    n = sum(w["n"] for w in live)
+    print(f"Wrote {out}/index.html and {out}/artifact.html: {len(live)} week(s), {n} match(es), "
           f"{data['scoreboard']['n']} scored.")
     if data.get("backtest"):
         b = data["backtest"]

@@ -164,3 +164,38 @@ def test_a_wrong_frozen_date_is_shown_as_the_real_played_date(league, tmp_path):
     assert d["scoreboard"]["n"] == len(upcoming)                             # still scored
     assert all("date_logged" not in x for k, x in ms.items() if k != (first["home"], first["away"]))
     assert bad_log.read_bytes() == before                                    # building the page never edits the log
+
+
+def test_missed_round_is_filled_from_backtest_and_flagged():
+    live = [{"matchweek": k, "matches": [{"home": "a"}]} for k in (12, 14)]
+    bt = [{"matchweek": k, "matches": [{"home": "b"}]} for k in (11, 12, 13, 14, 15)]
+    out = SD.with_replayed(live, bt)
+    assert [w["matchweek"] for w in out] == [12, 13, 14]  # only the gap, nothing before or after
+    assert [bool(w.get("replayed")) for w in out] == [False, True, False]
+    assert out[1]["matches"][0]["replayed"] and "replayed" not in bt[2]["matches"][0]
+    assert out[0] is live[0] and out[2] is live[1]  # frozen weeks are untouched
+
+
+def test_backtest_rounds_never_count_towards_live_totals(league, monkeypatch, capsys):
+    tmp, full, upcoming, cut = league
+    log, expl, fixtures = _freeze(tmp, with_odds=True)
+    full.to_csv(tmp / "matches.csv", index=False)  # results arrive
+    # put the frozen matches in matchweeks 12 and 14, leaving a missed round 13 between them
+    first = fixtures["HomeTeam"].iloc[: len(fixtures) // 2].tolist()
+    monkeypatch.setattr(SD, "matchweek_number", lambda played, home, away, date: 12 if home in first else 14)
+    plain = SD.build_data(log, expl, tmp / "matches.csv")
+    assert [w["matchweek"] for w in plain["weeks"]] == [12, 14] and plain["scoreboard"]["n"] == len(fixtures)
+
+    match = plain["weeks"][0]["matches"][0]  # a played, scored match, reused as the replayed round
+    fake = {"weeks": [{"matchweek": 13, "first": match["date"], "last": match["date"], "n": 1, "n_played": 1,
+                       "matches": [match]}], "scoreboard": {"n": 1}}
+    monkeypatch.setattr(SD, "_backtest_section", lambda *a, **k: fake)
+    both = SD.build_data(log, expl, tmp / "matches.csv", backtest_dir=tmp)
+    assert [w["matchweek"] for w in both["weeks"]] == [12, 13, 14] and both["weeks"][1]["replayed"]
+    assert both["scoreboard"] == plain["scoreboard"]
+    assert [w for w in both["weeks"] if not w.get("replayed")] == plain["weeks"]
+
+    (tmp / "predictions_log.csv").write_text("present")
+    S.main(["--log", str(log), "--explanations", str(expl), "--matches", str(tmp / "matches.csv"),
+            "--backtest-dir", str(tmp), "--out-dir", str(tmp / "site")])
+    assert f"2 week(s), {len(fixtures)} match(es), {len(fixtures)} scored" in capsys.readouterr().out
