@@ -5,7 +5,7 @@
 # instead of being committed. Never forces a push.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-msg="$1 ($(date -u +%F))"
+msg="$1"; [ "${CI_COMMIT_EXACT:-0}" = "1" ] || msg="$1 ($(date -u +%F))"   # CI_COMMIT_EXACT=1 uses the message as given
 
 git add data/raw data/live live backtest reports docs
 leftover=$(git status --porcelain | grep -v '^[MADR]  ' || true)

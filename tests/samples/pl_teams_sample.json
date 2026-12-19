@@ -1,0 +1,44 @@
+{
+ "teams": [
+  {
+   "id": 1,
+   "name": "Arsenal",
+   "short_name": "ARS"
+  },
+  {
+   "id": 2,
+   "name": "Aston Villa",
+   "short_name": "AST"
+  },
+  {
+   "id": 3,
+   "name": "Coventry City",
+   "short_name": "COV"
+  },
+  {
+   "id": 4,
+   "name": "Man Utd",
+   "short_name": "MAN"
+  },
+  {
+   "id": 5,
+   "name": "Spurs",
+   "short_name": "SPU"
+  },
+  {
+   "id": 6,
+   "name": "Hull City",
+   "short_name": "HUL"
+  },
+  {
+   "id": 7,
+   "name": "Chelsea",
+   "short_name": "CHE"
+  },
+  {
+   "id": 8,
+   "name": "Ipswich Town",
+   "short_name": "IPS"
+  }
+ ]
+}

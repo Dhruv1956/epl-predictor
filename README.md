@@ -126,6 +126,20 @@ gh run list --limit 5                   # see how they went
 
 The runners reach `football-data.co.uk` directly. The pinned-address `curl --resolve` workaround in `scripts/refresh.sh` is only for networks that cannot, and the workflows switch it off with `REFRESH_NO_PIN=1`.
 
+### Automatic freezing (the `auto-freeze` workflow)
+
+Every 6 hours (and on demand) the **auto-freeze** workflow refreshes results, then freezes the next matches without any hand-made fixtures file. It exists because a fixtures list typed by hand was wrong once (bug 11) and two rounds were missed (bugs 23 and 26).
+
+1. It reads the upcoming fixtures (next 14 days) from **two independent public sources**: football-data.co.uk's `fixtures.csv` (E0 rows) and the official Premier League API behind `fantasy.premierleague.com` (public, no login, UTC times, also gives the round number).
+2. Team names are mapped to the names in `data/processed/matches.csv` (`ALIASES` in `src/fixture_check.py`). A name that does not map is an error that fails the run, never a guess.
+3. A match is frozen only if **both** sources agree on home team, away team and date, and the kickoff times are within 30 minutes. The earliest of the two kickoff times is used.
+4. It must also not have kicked off, not already be in `live/predictions_log.csv`, and its round must be ready: the previous round's results are in, **or** it kicks off within 48 hours (so a late result can delay a freeze but never cause a missed match). Freezing uses the same code as `python -m src.live predict`, with football-data's odds attached when it has them.
+5. The agreed fixtures are saved to `data/live/fixtures_auto_YYYY-MM-DD.csv`, then the append-only check, the tests and the site rebuild run, and the bot commits "Auto-freeze N matches (dates), sources agree".
+6. If the sources disagree (or one lacks a match that kicks off within 72 hours), nothing is guessed: a GitHub issue titled **Fixture check needed** is opened or updated, which emails the owner, and it closes itself when the sources agree again. Matches further ahead that football-data has not published yet (it lists about one round) are only noted in the run log.
+7. If a download fails, the run fails and GitHub emails the owner. Frozen rows are never touched and nothing is force-pushed.
+
+By hand: `python -m src.fixture_check --dry-run` shows what it would do, and `gh workflow run auto-freeze` starts it on GitHub. Pushing a `data/live/fixtures_mw*.csv` still starts the older **freeze** workflow, which is the manual route.
+
 ## Website
 
 `python -m src.site` builds `docs/index.html`, one self-contained page with three sections: **Predictions**

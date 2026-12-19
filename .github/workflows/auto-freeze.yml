@@ -1,0 +1,82 @@
+name: auto-freeze
+
+# Every 6 hours: refresh results, fetch upcoming fixtures from two independent sources (football-data.co.uk and the
+# official Premier League API), and freeze only the matches both sources agree on (same teams, same date, kickoff times
+# within 30 minutes) that have not started and are not already frozen. Disagreements open or update the GitHub issue
+# "Fixture check needed". A failed download or an unmapped team name fails the run (GitHub emails the owner).
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: epl-data
+  cancel-in-progress: false
+
+jobs:
+  auto-freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: pip install numpy scipy pandas pytest
+
+      - name: Build processed data from the committed raw files
+        run: |
+          python -m src.data
+          python -m src.add_shots
+
+      - name: Refresh results first (scripts/refresh.sh)
+        env:
+          REFRESH_NO_PIN: "1"
+        run: bash scripts/refresh.sh
+
+      - name: Cross-check fixtures against both sources
+        id: check
+        run: python -m src.fixture_check --issue-body "$RUNNER_TEMP/issue_body.md" --github-output "$GITHUB_OUTPUT"
+
+      - name: Open, update or close the "Fixture check needed" issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/fixture_issue.sh "$RUNNER_TEMP/issue_body.md"
+
+      - name: Freeze predictions (append-only)
+        if: steps.check.outputs.n_freeze != '0'
+        env:
+          FILE: ${{ steps.check.outputs.file }}
+        run: python -m src.live predict --fixtures "$FILE" --odds-from data/live/fixtures.csv
+
+      - name: Check the frozen files only gained lines
+        run: python -m src.append_only
+
+      - name: Run the tests
+        run: python -m pytest -q
+
+      - name: Rebuild the site
+        run: python -m src.site
+
+      - name: Commit and push
+        env:
+          N: ${{ steps.check.outputs.n_freeze }}
+          LABEL: ${{ steps.check.outputs.label }}
+        run: |
+          if [ "$N" != "0" ]; then
+            [ "$N" = "1" ] && word=match || word=matches
+            CI_COMMIT_EXACT=1 bash scripts/ci_commit.sh "Auto-freeze $N $word ($LABEL), sources agree"
+          else
+            bash scripts/ci_commit.sh "Auto-refresh results, score, rebuild site"
+          fi
