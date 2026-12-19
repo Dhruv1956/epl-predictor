@@ -1,0 +1,109 @@
+name: freeze
+
+# When a new data/live/fixtures_mw*.csv is pushed (or run by hand with a path): refresh results first, freeze
+# predictions for those fixtures (append-only; matches that already kicked off are skipped), rebuild the site,
+# run the tests, check the frozen files only gained lines, and commit.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "data/live/fixtures_mw*.csv"
+  workflow_dispatch:
+    inputs:
+      fixtures:
+        description: "Fixtures file to freeze, e.g. data/live/fixtures_mw17.csv"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: epl-data
+  cancel-in-progress: false
+
+jobs:
+  freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Pick the fixtures file(s)
+        id: fx
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT: ${{ inputs.fixtures }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            files="$INPUT"
+          elif [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            files=$(git show --name-only --diff-filter=A --format= "$SHA" -- 'data/live/fixtures_mw*.csv')
+          else
+            files=$(git diff --name-only --diff-filter=A "$BEFORE" "$SHA" -- 'data/live/fixtures_mw*.csv')
+          fi
+          for f in $files; do
+            case "$f" in
+              data/live/fixtures_mw*.csv) ;;
+              *) echo "::error::$f is not a data/live/fixtures_mw*.csv file"; exit 1 ;;
+            esac
+            [ -f "$f" ] || { echo "::error::$f does not exist on main"; exit 1; }
+          done
+          if [ -z "$files" ]; then echo "No new fixtures file in this push; nothing to freeze."; fi
+          { echo "files<<EOF"; echo "$files"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python 3.10
+        if: steps.fx.outputs.files != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        if: steps.fx.outputs.files != ''
+        run: pip install numpy scipy pandas pytest
+
+      - name: Build processed data from the committed raw files
+        if: steps.fx.outputs.files != ''
+        run: |
+          python -m src.data
+          python -m src.add_shots
+
+      - name: Refresh results first (scripts/refresh.sh)
+        if: steps.fx.outputs.files != ''
+        env:
+          REFRESH_NO_PIN: "1"
+        run: bash scripts/refresh.sh
+
+      - name: Freeze predictions (append-only)
+        if: steps.fx.outputs.files != ''
+        env:
+          FILES: ${{ steps.fx.outputs.files }}
+        run: |
+          set -euo pipefail
+          for f in $FILES; do
+            echo "Freezing $f"
+            python -m src.live predict --fixtures "$f"
+          done
+
+      - name: Check the frozen files only gained lines
+        if: steps.fx.outputs.files != ''
+        run: python -m src.append_only
+
+      - name: Run the tests
+        if: steps.fx.outputs.files != ''
+        run: python -m pytest -q
+
+      - name: Rebuild the site
+        if: steps.fx.outputs.files != ''
+        run: python -m src.site
+
+      - name: Commit and push
+        if: steps.fx.outputs.files != ''
+        run: bash scripts/ci_commit.sh "Auto-freeze predictions for new fixtures"

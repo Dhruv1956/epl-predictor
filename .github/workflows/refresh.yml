@@ -1,0 +1,53 @@
+name: refresh
+
+# Every day: download the latest results, score the live log, rerun the backtest, rebuild the site, run the tests,
+# check the frozen files only grew, and commit. Anything failing stops the run before the commit and emails the owner.
+on:
+  schedule:
+    - cron: "0 7 * * *"   # 07:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One data-changing run at a time (refresh and freeze share this group).
+concurrency:
+  group: epl-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: pip install numpy scipy pandas pytest
+
+      - name: Build processed data from the committed raw files
+        run: |
+          python -m src.data
+          python -m src.add_shots
+
+      - name: Refresh (scripts/refresh.sh)
+        env:
+          REFRESH_NO_PIN: "1"   # GitHub's network can reach football-data.co.uk directly
+        run: bash scripts/refresh.sh
+
+      - name: Run the tests
+        run: python -m pytest -q
+
+      - name: Check the frozen files only gained lines
+        run: python -m src.append_only
+
+      - name: Commit and push
+        run: bash scripts/ci_commit.sh "Auto-refresh results, score, rebuild site"

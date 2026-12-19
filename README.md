@@ -105,6 +105,27 @@ refreshes the backtest and rebuilds the website. If football-data.co.uk has not 
 nothing and says so. On a network that inspects HTTPS (some college Wi-Fi), the download fails with a certificate
 error; use a phone hotspot rather than disabling certificate checks.
 
+## How the automation works and how to run it by hand
+
+Two GitHub Actions workflows (in `.github/workflows/`) do the weekly chores. Both run on Ubuntu with Python 3.10 and numpy, scipy, pandas and pytest.
+
+- **refresh** runs every day at 07:00 UTC, and on demand. It runs `scripts/refresh.sh` (download the latest results from `football-data.co.uk`, rebuild `data/processed/`, score the live log with `python -m src.live score`, rerun the backtest, rebuild the site), then the full test suite, then `python -m src.append_only`. Only if all of that passes are the changes committed, as `github-actions[bot]`, with the message "Auto-refresh results, score, rebuild site (YYYY-MM-DD)", and pushed to `main`. If nothing changed, nothing is committed.
+- **freeze** runs when a new `data/live/fixtures_mw*.csv` is pushed, and on demand with the fixtures path as an input. It refreshes results first, then runs `python -m src.live predict --fixtures <file>` (matches that have already kicked off are skipped), checks append-only, runs the tests, rebuilds the site, and commits and pushes.
+
+**Safety rules the workflows enforce.** `live/predictions_log.csv` and `live/explanations.jsonl` may only gain lines at the end (the old bytes must be an exact prefix of the new file), and `live_late/` must not change at all. A failed step, test or check stops the run before the commit, and GitHub emails the failure. There are no force pushes, and `scripts/ci_commit.sh` refuses to commit anything outside the data, record and site folders.
+
+**By hand.**
+
+```bash
+bash scripts/refresh.sh                 # what the refresh workflow runs (use a hotspot if your network blocks the site)
+python -m src.append_only               # check the frozen files only grew
+gh workflow run refresh                 # start the refresh workflow on GitHub
+gh workflow run freeze -f fixtures=data/live/fixtures_mw17.csv   # start the freeze workflow for a fixtures file
+gh run list --limit 5                   # see how they went
+```
+
+The runners reach `football-data.co.uk` directly. The pinned-address `curl --resolve` workaround in `scripts/refresh.sh` is only for networks that cannot, and the workflows switch it off with `REFRESH_NO_PIN=1`.
+
 ## Website
 
 `python -m src.site` builds `docs/index.html`, one self-contained page with three sections: **Predictions**
