@@ -9,7 +9,7 @@
 set -u
 cd "$(dirname "$0")/.."
 UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
-CURL=/usr/bin/curl; [ -x "$CURL" ] || CURL=curl
+CURL=${REFRESH_CURL:-/usr/bin/curl}; [ -x "$CURL" ] || CURL=curl   # REFRESH_CURL lets the tests swap in a fake downloader
 PIN=(--resolve football-data.co.uk:443:217.160.0.118)
 [ "${REFRESH_NO_PIN:-0}" = "1" ] && PIN=()
 dl() { "$CURL" -4 -sS -L -m 30 -A "$UA" ${PIN[@]+"${PIN[@]}"} -o "$2" "$1"; }
