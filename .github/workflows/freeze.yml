@@ -87,9 +87,13 @@ jobs:
           FILES: ${{ steps.fx.outputs.files }}
         run: |
           set -euo pipefail
+          # Attach football-data's pre-kickoff odds when the file is there; without it (or without matching rows)
+          # the matches are still frozen, with a warning.
+          odds=()
+          if [ -s data/live/fixtures.csv ]; then odds=(--odds-from data/live/fixtures.csv); fi
           for f in $FILES; do
             echo "Freezing $f"
-            python -m src.live predict --fixtures "$f"
+            python -m src.live predict --fixtures "$f" ${odds[@]+"${odds[@]}"}
           done
 
       - name: Check the frozen files only gained lines
